@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Stillhouse",
+    "slug": "stillhouse",
+    "scheme": "stillhouse",
+    "version": "1.0.0",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Stillhouse to choose room photos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        { "configureAndroidBackup": true }
+      ],
+      "expo-router"
+    ],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

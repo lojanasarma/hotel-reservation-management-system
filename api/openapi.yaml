@@ -1,0 +1,387 @@
+openapi: 3.1.0
+info:
+  title: Stillhouse Hotel Reservation API
+  version: 1.0.0
+  description: REST API for guest room discovery, reservations, and staff operations.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Rooms
+  - name: Reservations
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: Check API availability
+      responses:
+        '200':
+          description: API is responding
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, const: ok }
+                      service: { type: string }
+  /auth/register:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Register a guest account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201':
+          description: Guest account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the current signed-in user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /rooms:
+    get:
+      tags: [Rooms]
+      security: []
+      summary: Search active rooms
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/RoomType' } }
+        - { name: minPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: guests, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: checkIn, in: query, schema: { type: string, format: date } }
+        - { name: checkOut, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 40, default: 12 } }
+      responses:
+        '200':
+          description: Room search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      rooms:
+                        type: array
+                        items: { $ref: '#/components/schemas/Room' }
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          pages: { type: integer }
+    post:
+      tags: [Rooms]
+      summary: Create a room
+      description: Admin only. Send multipart/form-data; image is optional.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [roomNumber, roomType, pricePerNight, capacity, description]
+              properties:
+                roomNumber: { type: string }
+                roomType: { $ref: '#/components/schemas/RoomType' }
+                pricePerNight: { type: number, minimum: 0 }
+                capacity: { type: integer, minimum: 1, maximum: 12 }
+                description: { type: string, maxLength: 2000 }
+                amenities: { type: string, description: JSON array or comma-separated values }
+                imageUrl: { type: string, format: uri }
+                image: { type: string, format: binary }
+      responses:
+        '201':
+          description: Room created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      room: { $ref: '#/components/schemas/Room' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rooms/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Rooms]
+      security: []
+      summary: Get an active room
+      responses:
+        '200':
+          description: Room details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      room: { $ref: '#/components/schemas/Room' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Rooms]
+      summary: Update a room
+      description: Admin only. Send multipart/form-data; include only fields to update.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                roomNumber: { type: string }
+                roomType: { $ref: '#/components/schemas/RoomType' }
+                pricePerNight: { type: number, minimum: 0 }
+                capacity: { type: integer, minimum: 1, maximum: 12 }
+                description: { type: string }
+                amenities: { type: string }
+                imageUrl: { type: string, format: uri }
+                image: { type: string, format: binary }
+      responses:
+        '200': { description: Room updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Rooms]
+      summary: Deactivate a room
+      description: Admin only. Rooms with upcoming pending or approved reservations cannot be deactivated.
+      responses:
+        '200': { description: Room deactivated }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations:
+    post:
+      tags: [Reservations]
+      summary: Request a room reservation
+      description: Guest only. Pending and approved reservations hold their room dates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomId, checkIn, checkOut, guestCount]
+              properties:
+                roomId: { type: string }
+                checkIn: { type: string, format: date }
+                checkOut: { type: string, format: date }
+                guestCount: { type: integer, minimum: 1 }
+                specialRequests: { type: string, maxLength: 1000 }
+      responses:
+        '201': { description: Reservation requested }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations/mine:
+    get:
+      tags: [Reservations]
+      summary: List the guest's reservations
+      description: Guest only.
+      responses:
+        '200':
+          description: Guest reservation history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      reservations:
+                        type: array
+                        items: { $ref: '#/components/schemas/Reservation' }
+  /reservations/{id}/cancel:
+    patch:
+      tags: [Reservations]
+      summary: Cancel a reservation
+      description: The reservation owner can cancel pending or approved future reservations.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Reservation cancelled }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /reservations/admin/all:
+    get:
+      tags: [Reservations]
+      summary: List reservations for staff
+      description: Admin only. An optional status query filters results.
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ReservationStatus' } }
+      responses:
+        '200': { description: All reservations }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reservations/admin/{id}/status:
+    patch:
+      tags: [Reservations]
+      summary: Approve or reject a request
+      description: Admin only. Only pending reservations can be decided.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected] }
+      responses:
+        '200': { description: Reservation decision saved }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [guest, admin] }
+    RoomType:
+      type: string
+      enum: [Single, Double, Twin, Family, Suite]
+    Room:
+      type: object
+      properties:
+        _id: { type: string }
+        roomNumber: { type: string }
+        roomType: { $ref: '#/components/schemas/RoomType' }
+        pricePerNight: { type: number }
+        capacity: { type: integer }
+        description: { type: string }
+        amenities:
+          type: array
+          items: { type: string }
+        imageUrl: { type: string }
+        isActive: { type: boolean }
+    ReservationStatus:
+      type: string
+      enum: [pending, approved, rejected, cancelled]
+    Reservation:
+      type: object
+      properties:
+        _id: { type: string }
+        guest: { $ref: '#/components/schemas/User' }
+        room: { $ref: '#/components/schemas/Room' }
+        checkIn: { type: string, format: date-time }
+        checkOut: { type: string, format: date-time }
+        guestCount: { type: integer }
+        status: { $ref: '#/components/schemas/ReservationStatus' }
+        pricePerNight: { type: number }
+        totalPrice: { type: number }
+        specialRequests: { type: string }
+    AuthResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            user: { $ref: '#/components/schemas/User' }
+            token: { type: string }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Role does not have access
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Conflicting resource or dates
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
