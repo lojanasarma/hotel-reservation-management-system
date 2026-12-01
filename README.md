@@ -56,6 +56,17 @@ The seed script creates an admin only when the ADMIN_* environment variables are
 
 Never commit local .env files or production credentials.
 
+## Publish a live demo
+
+To show a live website link in the GitHub repository's **About** section, deploy the API and web app separately:
+
+1. Deploy the `api` folder as a Render Web Service. Set the root directory to `api`, the build command to `npm ci`, and the start command to `npm start`. Set the required environment variables from `api/.env.example` in Render's dashboard, using production secrets. Use `/api/v1/health` as the health check path.
+2. Deploy the `mobile` folder as a Vercel project. Set its root directory to `mobile`. The included `vercel.json` builds the Expo web app into `dist`.
+3. In Vercel project environment variables, set `EXPO_PUBLIC_API_URL` to the Render service URL followed by `/api/v1`, such as `https://your-api.onrender.com/api/v1`.
+4. After deployment, add the Vercel URL to the repository's **About → Website** field on GitHub.
+
+The API must be deployed before the website can load live room and reservation data. The free Render service can sleep when idle and take about a minute to wake up.
+
 ## Deployment notes
 
 Deploy the api folder as a Node service, use MongoDB Atlas, configure Cloudinary for persistent photos, and set CLIENT_ORIGIN to the deployed app origin where applicable. Set EXPO_PUBLIC_API_URL to the hosted API before producing a mobile build. Keep health checks on /api/v1/health.
